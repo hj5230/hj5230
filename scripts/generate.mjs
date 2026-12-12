@@ -9,7 +9,7 @@
  *
  * Outputs (in ./dist):
  *   - hero-dark.svg / hero-light.svg
- *   - activity-dark.svg / activity-light.svg
+ *   - activity-dark.svg / activity-light.svg (with real contribution-eating snake)
  */
 
 import fs from "node:fs";
@@ -44,6 +44,7 @@ const THEMES = {
     pillText: "#c9d1d9",
     accent: "#34d399",
     accentAlt: "#38bdf8",
+    snake: "#a78bfa",
     wave1: "#34d399",
     wave2: "#38bdf8",
     wave3: "#818cf8",
@@ -56,7 +57,6 @@ const THEMES = {
     glowOpacity2: "0.08",
     scanBeam: "#34d399",
     levels: ["#161c26", "#0e4429", "#006d32", "#26a641", "#39d353"],
-    cellStroke: "#1e2634",
     barBg: "#161c26",
   },
   light: {
@@ -75,6 +75,7 @@ const THEMES = {
     pillText: "#334155",
     accent: "#059669",
     accentAlt: "#0284c7",
+    snake: "#7c3aed",
     wave1: "#059669",
     wave2: "#0284c7",
     wave3: "#6366f1",
@@ -87,7 +88,6 @@ const THEMES = {
     glowOpacity2: "0.06",
     scanBeam: "#059669",
     levels: ["#ebedf0", "#9be9a8", "#40c463", "#30a14e", "#216e39"],
-    cellStroke: "#e2e8f0",
     barBg: "#e8edf2",
   },
 };
@@ -159,7 +159,6 @@ async function fetchGitHubData() {
   const query = `
     query($login: String!) {
       user(login: $login) {
-        company
         contributionsCollection {
           contributionCalendar {
             totalContributions
@@ -228,7 +227,6 @@ async function fetchGitHubData() {
     "kestrel";
 
   return {
-    company: (user.company || "ByteDance").replace(/^@/, ""),
     totalContributions: calendar.totalContributions,
     activeDays,
     longestStreak,
@@ -333,14 +331,175 @@ function cornerTicks(w, h, color) {
     </g>`;
 }
 
+/**
+ * Solves a smooth contribution-eating snake path across the 53x7 grid using BFS.
+ * Snake enters cleanly from the left edge, eats every active commit cell
+ * sweeping roughly left-to-right, and exits cleanly off the right edge.
+ */
+function solveContributionSnake(weeks) {
+  const cols = weeks.length;
+  const rows = 7;
+  const snakeLen = 5;
+
+  const remaining = new Set();
+  for (let c = 0; c < cols; c++) {
+    const days = weeks[c].contributionDays;
+    for (let r = 0; r < days.length; r++) {
+      if ((LEVEL_INDEX[days[r].contributionLevel] ?? 0) > 0) {
+        remaining.add(`${c},${r}`);
+      }
+    }
+  }
+
+  // Initial snake poised just outside the left edge, entering at (0, startRow)
+  let startRow = 3;
+  for (let c = 0; c < cols; c++) {
+    const days = weeks[c].contributionDays;
+    const found = days.findIndex((d) => (LEVEL_INDEX[d.contributionLevel] ?? 0) > 0);
+    if (found !== -1) {
+      startRow = found;
+      break;
+    }
+  }
+
+  let body = Array.from({ length: snakeLen }, (_, i) => ({ x: -1 - i, y: startRow }));
+  const chain = [body.map((p) => ({ ...p }))];
+  const eatenAt = new Map();
+
+  const stepTo = (nx, ny) => {
+    body = [{ x: nx, y: ny }, ...body.slice(0, snakeLen - 1)];
+    const stepIdx = chain.length;
+    chain.push(body.map((p) => ({ ...p })));
+    const key = `${nx},${ny}`;
+    if (remaining.has(key)) {
+      remaining.delete(key);
+      eatenAt.set(key, stepIdx);
+    }
+  };
+
+  // Glide into grid at (0, startRow)
+  stepTo(0, startRow);
+
+  const dirs = [
+    [1, 0],
+    [0, 1],
+    [0, -1],
+    [-1, 0],
+  ];
+
+  const findPathToNearest = (avoidBody) => {
+    const head = body[0];
+    const blocked = new Set();
+    if (avoidBody) {
+      // Exclude tail tip since it vacates on next step
+      for (let i = 1; i < body.length - 1; i++) {
+        blocked.add(`${body[i].x},${body[i].y}`);
+      }
+    }
+
+    const queue = [{ x: head.x, y: head.y, dist: 0 }];
+    const parent = new Map();
+    const startKey = `${head.x},${head.y}`;
+    parent.set(startKey, null);
+
+    let bestTarget = null;
+    let bestDist = Infinity;
+
+    while (queue.length > 0) {
+      const cur = queue.shift();
+      if (cur.dist > bestDist) break;
+
+      const curKey = `${cur.x},${cur.y}`;
+      if (cur.dist > 0 && remaining.has(curKey)) {
+        if (
+          !bestTarget ||
+          cur.dist < bestDist ||
+          (cur.dist === bestDist && cur.x < bestTarget.x)
+        ) {
+          bestTarget = cur;
+          bestDist = cur.dist;
+        }
+        continue;
+      }
+
+      for (const [dx, dy] of dirs) {
+        const nx = cur.x + dx;
+        const ny = cur.y + dy;
+        if (nx < 0 || nx >= cols || ny < 0 || ny >= rows) continue;
+        const nk = `${nx},${ny}`;
+        if (parent.has(nk) || blocked.has(nk)) continue;
+        parent.set(nk, curKey);
+        queue.push({ x: nx, y: ny, dist: cur.dist + 1 });
+      }
+    }
+
+    if (!bestTarget) return null;
+
+    const pathPts = [];
+    let k = `${bestTarget.x},${bestTarget.y}`;
+    while (k && k !== startKey) {
+      const [px, py] = k.split(",").map(Number);
+      pathPts.push({ x: px, y: py });
+      k = parent.get(k);
+    }
+    pathPts.reverse();
+    return pathPts;
+  };
+
+  let guard = 0;
+  while (remaining.size > 0 && guard < 2000) {
+    guard++;
+    const p = findPathToNearest(true) || findPathToNearest(false);
+    if (!p || p.length === 0) break;
+    for (const pt of p) {
+      stepTo(pt.x, pt.y);
+    }
+  }
+
+  // Exit cleanly off the right edge so all segments clear the clipped grid
+  const exitY = body[0].y;
+  for (let x = body[0].x + 1; x <= cols + snakeLen; x++) {
+    stepTo(x, exitY);
+  }
+
+  // Brief hold frames at the end so the loop resets calmly
+  const holdFrames = 10;
+  const lastBody = chain[chain.length - 1];
+  for (let i = 0; i < holdFrames; i++) {
+    chain.push(lastBody.map((p) => ({ ...p })));
+  }
+
+  return { chain, eatenAt, snakeLen, activeSteps: chain.length - holdFrames };
+}
+
+/**
+ * Keeps only keyframe turning points so linear CSS interpolation stays silky-smooth
+ * while minimizing SVG byte size.
+ */
+function pruneLinearPoints(pts) {
+  return pts.filter((pt, i, arr) => {
+    if (i === 0 || i === arr.length - 1) return true;
+    const prev = arr[i - 1];
+    const next = arr[i + 1];
+    const midX = (prev.x + next.x) / 2;
+    const midY = (prev.y + next.y) / 2;
+    const midT = (prev.t + next.t) / 2;
+    return (
+      Math.abs(midX - pt.x) > 0.01 ||
+      Math.abs(midY - pt.y) > 0.01 ||
+      Math.abs(midT - pt.t) > 0.0001
+    );
+  });
+}
+
 function renderHeroSvg(mode, data) {
   const t = THEMES[mode];
   const W = 840;
-  const H = 244;
+  const H = 228;
 
-  const wave1 = buildWavePath(146, 22, 420, 4, 0.2);
-  const wave2 = buildWavePath(168, 17, 420, 4, 2.1);
-  const wave3 = buildWavePath(190, 14, 420, 4, 4.0);
+  const wave1 = buildWavePath(132, 22, 420, 4, 0.2);
+  const wave2 = buildWavePath(154, 17, 420, 4, 2.1);
+  const wave3 = buildWavePath(176, 14, 420, 4, 4.0);
 
   const stackTags = ["TypeScript", "Go", "Rust / Tauri", "Python", "Bun"];
   let tagX = 36;
@@ -348,7 +507,7 @@ function renderHeroSvg(mode, data) {
     .map((label) => {
       const pillW = Math.round(label.length * 7.1 + 22);
       const node = `
-        <g transform="translate(${tagX}, 184)">
+        <g transform="translate(${tagX}, 162)">
           <rect width="${pillW}" height="24" rx="6" fill="${t.pillBg}" stroke="${t.pillBorder}" stroke-width="1" />
           <text x="${pillW / 2}" y="15.5" text-anchor="middle" font-family="${MONO}" font-size="11" fill="${t.pillText}">${escapeXml(label)}</text>
         </g>`;
@@ -356,9 +515,6 @@ function renderHeroSvg(mode, data) {
       return node;
     })
     .join("");
-
-  const statusText = `${data.company.toUpperCase()}  ·  BUILDING ${data.activeRepo.toUpperCase()}`;
-  const statusPillW = Math.round(statusText.length * 6.45 + 38);
 
   return `<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" fill="none" role="img" aria-label="hj5230 profile header">
@@ -403,12 +559,7 @@ function renderHeroSvg(mode, data) {
         0%, 48% { opacity: 0.9; }
         52%, 100% { opacity: 0; }
       }
-      @keyframes pulseRing {
-        0% { r: 3; opacity: 0.75; }
-        80%, 100% { r: 8.5; opacity: 0; }
-      }
       .cursor { animation: cursorBlink 1.15s steps(1, end) infinite; }
-      .pulse-ring { animation: pulseRing 2.6s cubic-bezier(0.2, 0.7, 0.2, 1) infinite; }
     </style>
   </defs>
 
@@ -442,26 +593,18 @@ function renderHeroSvg(mode, data) {
 
     ${cornerTicks(W, H, t.tick)}
 
-    <!-- Status Pill -->
-    <g transform="translate(36, 32)">
-      <rect width="${statusPillW}" height="23" rx="11.5" fill="${t.pillBg}" stroke="${t.pillBorder}" stroke-width="1" />
-      <circle cx="13" cy="11.5" r="3" fill="${t.accent}" opacity="0.6" class="pulse-ring" />
-      <circle cx="13" cy="11.5" r="3" fill="${t.accent}" />
-      <text x="24" y="15" font-family="${MONO}" font-size="10.2" font-weight="500" letter-spacing="0.7" fill="${t.textSecondary}">${escapeXml(statusText)}</text>
-    </g>
+    <!-- Primary Title & Tagline (balanced vertically against right panel) -->
+    <text x="36" y="82" font-family="${SANS}" font-size="44" font-weight="700" letter-spacing="-1.3" fill="${t.textPrimary}">${escapeXml(USERNAME)}</text>
+    <text x="186" y="80" font-family="${MONO}" font-size="13.5" fill="${t.textMuted}">/ engineer</text>
 
-    <!-- Primary Title & Tagline -->
-    <text x="36" y="106" font-family="${SANS}" font-size="42" font-weight="700" letter-spacing="-1.3" fill="${t.textPrimary}">${escapeXml(USERNAME)}</text>
-    <text x="180" y="104" font-family="${MONO}" font-size="13.5" fill="${t.textMuted}">/ engineer</text>
-
-    <text x="36" y="138" font-family="${SANS}" font-size="14.5" font-weight="400" fill="${t.textSecondary}">Building local AI agent workbenches, web tooling &amp; fast systems.</text>
-    <text x="36" y="160" font-family="${SANS}" font-size="13" font-weight="400" fill="${t.textMuted}">Focused on craft, crisp interfaces, and reliable developer infrastructure.</text>
+    <text x="36" y="116" font-family="${SANS}" font-size="14.5" font-weight="400" fill="${t.textSecondary}">Building local AI agent workbenches, web tooling &amp; fast systems.</text>
+    <text x="36" y="138" font-family="${SANS}" font-size="13" font-weight="400" fill="${t.textMuted}">Focused on craft, crisp interfaces, and reliable developer infrastructure.</text>
 
     <!-- Stack Tags -->
     ${tagNodes}
 
     <!-- Right Telemetry Panel -->
-    <g transform="translate(552, 32)">
+    <g transform="translate(552, 25)">
       <rect width="252" height="178" rx="10" fill="${t.surfacePanel}" fill-opacity="0.9" stroke="${t.border}" stroke-width="1" />
 
       <!-- Panel top bar -->
@@ -510,8 +653,15 @@ function renderActivitySvg(mode, data, languages) {
   const gap = 3.1;
   const step = cell + gap;
   const gridWidth = weeks.length * step - gap;
+  const gridHeight = 7 * step - gap;
   const startX = (W - gridWidth) / 2;
   const startY = 58;
+
+  // Solve contribution snake animation over the real 53x7 grid
+  const { chain, eatenAt, snakeLen } = solveContributionSnake(weeks);
+  const totalFrames = chain.length;
+  // ~95ms per step for a snappy, smooth snake (~20-26s full loop)
+  const durationMs = Math.max(12000, Math.min(30000, totalFrames * 95));
 
   const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   const monthLabels = [];
@@ -519,37 +669,77 @@ function renderActivitySvg(mode, data, languages) {
   let lastLabelX = -100;
 
   const cells = [];
+  const cellStyles = [];
 
   weeks.forEach((week, colIdx) => {
-    const x = startX + colIdx * step;
+    const x = colIdx * step;
     const firstDay = week.contributionDays[0];
     if (firstDay) {
       const m = parseInt(firstDay.date.slice(5, 7), 10) - 1;
-      if (m !== lastMonth && x - lastLabelX >= 34) {
+      if (m !== lastMonth && startX + x - lastLabelX >= 34) {
         monthLabels.push(
-          `<text x="${x.toFixed(1)}" y="49" font-family="${MONO}" font-size="9.5" fill="${t.textMuted}">${MONTHS[m]}</text>`
+          `<text x="${(startX + x).toFixed(1)}" y="49" font-family="${MONO}" font-size="9.5" fill="${t.textMuted}">${MONTHS[m]}</text>`
         );
         lastMonth = m;
-        lastLabelX = x;
+        lastLabelX = startX + x;
       }
     }
 
     week.contributionDays.forEach((day, rowIdx) => {
-      const y = startY + rowIdx * step;
+      const y = rowIdx * step;
       const lvl = LEVEL_INDEX[day.contributionLevel] ?? 0;
-      const fill = t.levels[lvl];
-      if (lvl === 0) {
+      const key = `${colIdx},${rowIdx}`;
+      const eatenStep = eatenAt.get(key);
+
+      if (lvl === 0 || eatenStep == null) {
         cells.push(
-          `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${cell}" height="${cell}" rx="2.4" fill="${fill}" />`
+          `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${cell}" height="${cell}" rx="2.4" fill="${t.levels[lvl]}" />`
         );
       } else {
-        const delay = (colIdx * 0.095 + rowIdx * 0.03).toFixed(2);
+        const cls = `c-${colIdx}-${rowIdx}`;
+        const pBefore = Math.max(0, ((eatenStep - 0.5) / totalFrames) * 100).toFixed(2);
+        const pEaten = Math.min(96, ((eatenStep + 0.5) / totalFrames) * 100).toFixed(2);
+        cellStyles.push(
+          `@keyframes ${cls}{0%,${pBefore}%{fill:${t.levels[lvl]}}${pEaten}%,96.5%{fill:${t.levels[0]}}100%{fill:${t.levels[lvl]}}}` +
+            `.${cls}{fill:${t.levels[lvl]};animation:${cls} ${durationMs}ms linear infinite}`
+        );
         cells.push(
-          `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${cell}" height="${cell}" rx="2.4" fill="${fill}" class="c-active" style="animation-delay:${delay}s" />`
+          `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${cell}" height="${cell}" rx="2.4" class="${cls}" />`
         );
       }
     });
   });
+
+  // Build tapering snake segments + pruned keyframe paths
+  const snakeRects = [];
+  const snakeStyles = [];
+
+  for (let i = 0; i < snakeLen; i++) {
+    const u = (1 - i / snakeLen) ** 1.6;
+    const size = 7.4 + u * (12.4 - 7.4);
+    const offset = (cell - size) / 2;
+    const rx = Math.min(4.2, size * 0.34);
+    const opacity = (1 - i * 0.11).toFixed(2);
+
+    const rawPts = chain.map((body, idx) => ({
+      x: body[i].x * step,
+      y: body[i].y * step,
+      t: idx / (totalFrames - 1),
+    }));
+    const pruned = pruneLinearPoints(rawPts);
+    const kfBody = pruned
+      .map((p) => `${(p.t * 100).toFixed(2)}%{transform:translate(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px)}`)
+      .join("");
+
+    snakeStyles.push(
+      `@keyframes s${i}{${kfBody}}` +
+        `.s${i}{transform:translate(${rawPts[0].x.toFixed(1)}px,${rawPts[0].y.toFixed(1)}px);animation:s${i} ${durationMs}ms linear infinite}`
+    );
+
+    snakeRects.push(
+      `<rect x="${offset.toFixed(1)}" y="${offset.toFixed(1)}" width="${size.toFixed(1)}" height="${size.toFixed(1)}" rx="${rx.toFixed(1)}" fill="${t.snake}" fill-opacity="${opacity}" class="s${i}" />`
+    );
+  }
 
   // Segmented language bar geometry
   const barX = startX;
@@ -574,7 +764,7 @@ function renderActivitySvg(mode, data, languages) {
     })
     .join("\n      ");
 
-  // Inline language legend using native <tspan> so spacing after proportional text is pixel-exact
+  // Inline language legend using native <tspan> for exact spacing
   const estItemWidths = languages.map((lang) => {
     const pctText = `${lang.pct.toFixed(1)}%`;
     return 13 + lang.name.length * 6.2 + 6 + pctText.length * 6.4;
@@ -603,10 +793,14 @@ function renderActivitySvg(mode, data, languages) {
   const updatedDate = new Date().toISOString().slice(0, 10);
 
   return `<?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" fill="none" role="img" aria-label="hj5230 contribution activity and coding languages">
+<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" fill="none" role="img" aria-label="hj5230 contribution snake and coding languages">
   <defs>
     <clipPath id="act-clip">
       <rect x="0.5" y="0.5" width="${W - 1}" height="${H - 1}" rx="14" />
+    </clipPath>
+
+    <clipPath id="grid-clip">
+      <rect x="-2" y="-2" width="${(gridWidth + 4).toFixed(1)}" height="${(gridHeight + 4).toFixed(1)}" rx="3" />
     </clipPath>
 
     <clipPath id="bar-clip">
@@ -620,15 +814,8 @@ function renderActivitySvg(mode, data, languages) {
     </linearGradient>
 
     <style>
-      @keyframes cellWave {
-        0%, 100% { opacity: 0.92; }
-        12% { opacity: 1; }
-        24% { opacity: 0.58; }
-        38% { opacity: 0.92; }
-      }
-      .c-active {
-        animation: cellWave 7.5s ease-in-out infinite;
-      }
+      ${cellStyles.join("\n      ")}
+      ${snakeStyles.join("\n      ")}
     </style>
   </defs>
 
@@ -637,7 +824,7 @@ function renderActivitySvg(mode, data, languages) {
     ${cornerTicks(W, H, t.tick)}
 
     <!-- Top header -->
-    <text x="${barX.toFixed(1)}" y="30" font-family="${MONO}" font-size="10.5" font-weight="600" letter-spacing="1.1" fill="${t.textMuted}">CONTRIBUTION WAVE · 52 WEEKS</text>
+    <text x="${barX.toFixed(1)}" y="30" font-family="${MONO}" font-size="10.5" font-weight="600" letter-spacing="1.1" fill="${t.textMuted}">CONTRIBUTION SNAKE · 52 WEEKS</text>
     <text x="${(barX + barW).toFixed(1)}" y="30" text-anchor="end" font-family="${MONO}" font-size="11" fill="${t.textSecondary}">
       <tspan fill="${t.textPrimary}" font-weight="600">${data.totalContributions.toLocaleString("en-US")}</tspan> contributions · <tspan fill="${t.textPrimary}" font-weight="600">${data.activeDays}</tspan> active days
     </text>
@@ -645,9 +832,10 @@ function renderActivitySvg(mode, data, languages) {
     <!-- Month labels -->
     ${monthLabels.join("\n    ")}
 
-    <!-- 52-week contribution matrix -->
-    <g>
+    <!-- 52-week contribution matrix + animated snake -->
+    <g transform="translate(${startX.toFixed(1)}, ${startY})" clip-path="url(#grid-clip)">
       ${cells.join("\n      ")}
+      ${snakeRects.join("\n      ")}
     </g>
 
     <!-- Hairline divider -->
