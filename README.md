@@ -1,35 +1,24 @@
-<!-- "Hello World" animation -->
-<div align="center">
-  <a href="https://github.com/hj5230">
-    <img src="https://readme-typing-svg.demolab.com?font=Ubuntu+Mono&size=30&duration=4000&center=true&vCenter=true&random=true&width=600&height=100&separator=%3D&lines=System.out.println(%22Hello+World%22);%3Dcout+%3C%3C+%22Hello+World%22+%3C%3C+endl;%3Decho+%22Hello+World%22%3Dconsole.log(%22Hello+World%22)%3Dprintf(%22Hello+World%22);%3Ddisp('Hello+World');%3DprintIn(%22Hello+World%22)%3D%3Cspan%3EHello+World%3Cspan%3E%3Dprint('Hello+World')%3Dfmt.Println(%22Hello+World%22)" alt="Typing SVG" />
-  </a>
-</div>
-
-<!-- Tech stacks -->
-<!-- <div align="center">
-  <img src="https://techstack-generator.vercel.app/mysql-icon.svg" alt="icon" width="65" style="width: 65px; height: 65px; margin-right: 0px; margin-bottom: 0px;" />
-  <img src="https://techstack-generator.vercel.app/java-icon.svg" alt="icon" width="65" style="width: 65px; height: 65px; margin-right: 0px; margin-bottom: 0px;" />
-  <img src="https://techstack-generator.vercel.app/cpp-icon.svg" alt="icon" width="65" style="width: 65px; height: 65px; margin-right: 0px; margin-bottom: 0px;" />
-  <img src="https://techstack-generator.vercel.app/python-icon.svg" alt="icon" width="65" style="width: 65px; height: 65px; margin-right: 0px; margin-bottom: 0px;" />
-  <img src="https://techstack-generator.vercel.app/django-icon.svg" alt="icon" width="65" style="width: 65px; height: 65px; margin-right: 0px; margin-bottom: 0px;" />
-  <img src="https://techstack-generator.vercel.app/ts-icon.svg" alt="icon" width="65" style="width: 65px; height: 65px; margin-right: 0px; margin-bottom: 0px;" />
-  <img src="https://techstack-generator.vercel.app/react-icon.svg" alt="icon" width="65" style="width: 65px; height: 65px; margin-right: 0px; margin-bottom: 0px;" />
-  <img src="https://techstack-generator.vercel.app/webpack-icon.svg" alt="icon" width="65" style="width: 65px; height: 65px; margin-right: 0px; margin-bottom: 0px;" />
-  <img src="https://techstack-generator.vercel.app/eslint-icon.svg" alt="icon" width="65" style="width: 65px; height: 65px; margin-right: 0px; margin-bottom: 0px;" />
-  <img src="https://techstack-generator.vercel.app/prettier-icon.svg" alt="icon" width="65" style="width: 65px; height: 65px; margin-right: 0px; margin-bottom: 0px;" />
-</div> -->
-
-<!-- Commits snake animation -->
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/hj5230/hj5230/output/github-contribution-grid-snake-dark.svg">
-  <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/hj5230/hj5230/output/github-contribution-grid-snake.svg">
-  <img alt="github contribution grid snake animation" src="https://raw.githubusercontent.com/hj5230/hj5230/output/github-contribution-grid-snake.svg">
-  </a>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/hj5230/hj5230/output/hero-dark.svg" />
+  <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/hj5230/hj5230/output/hero-light.svg" />
+  <img alt="hj5230 profile header" src="https://raw.githubusercontent.com/hj5230/hj5230/output/hero-dark.svg" width="100%" />
 </picture>
 
-<!-- wakatime components -->
-<div align="center" style="max-height: 300px">
-<a href="https://github.com/hj5230">
-<image src="https://wakatime.com/share/@018d21cd-2296-4c14-9357-c54c3fb3fdc6/4ce49a1e-0969-4ecc-9965-4ddfc20a5cbf.svg" />
-</a>
-</div>
+<br />
+
+### Selected Work
+
+| Project | Description | Stack |
+| :--- | :--- | :--- |
+| [**kestrel**](https://github.com/hj5230/kestrel) | Local AI agent workbench for macOS with an iOS remote-control companion | `Tauri 2` `Bun` `Preact` |
+| [**frontier**](https://github.com/hj5230/frontier) | Customizable personal website template powered by Radix UI & Rsbuild | `TypeScript` `Rsbuild` |
+| [**data-depot**](https://github.com/hj5230/data-depot) | Lightweight file-based database with built-in encryption | `TypeScript` |
+| [**local-search**](https://github.com/hj5230/local-search) | Fast CLI utility for matching patterns across local directories | `Go` |
+
+<br />
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/hj5230/hj5230/output/activity-dark.svg" />
+  <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/hj5230/hj5230/output/activity-light.svg" />
+  <img alt="hj5230 contribution wave and coding languages" src="https://raw.githubusercontent.com/hj5230/hj5230/output/activity-dark.svg" width="100%" />
+</picture>
