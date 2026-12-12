@@ -1,0 +1,150 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="228" viewBox="0 0 840 228" fill="none" role="img" aria-label="hj5230 profile header">
+  <defs>
+    <clipPath id="hero-clip">
+      <rect x="0.5" y="0.5" width="839" height="227" rx="14" />
+    </clipPath>
+
+    <pattern id="hero-dots" width="18" height="18" patternUnits="userSpaceOnUse">
+      <circle cx="1.5" cy="1.5" r="0.85" fill="#ffffff" opacity="0.045" />
+    </pattern>
+
+    <radialGradient id="glow-emerald" cx="82%" cy="18%" r="52%">
+      <stop offset="0%" stop-color="#10b981" stop-opacity="0.11" />
+      <stop offset="100%" stop-color="#10b981" stop-opacity="0" />
+    </radialGradient>
+
+    <radialGradient id="glow-sky" cx="62%" cy="95%" r="48%">
+      <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.08" />
+      <stop offset="100%" stop-color="#38bdf8" stop-opacity="0" />
+    </radialGradient>
+
+    <linearGradient id="wave-fade" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0" />
+      <stop offset="28%" stop-color="#ffffff" stop-opacity="0.35" />
+      <stop offset="72%" stop-color="#ffffff" stop-opacity="1" />
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0.25" />
+    </linearGradient>
+
+    <mask id="wave-mask">
+      <rect x="0" y="0" width="840" height="228" fill="url(#wave-fade)" />
+    </mask>
+
+    <linearGradient id="scan-grad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#34d399" stop-opacity="0" />
+      <stop offset="50%" stop-color="#34d399" stop-opacity="0.7" />
+      <stop offset="100%" stop-color="#34d399" stop-opacity="0" />
+    </linearGradient>
+
+    <style>
+      @keyframes cursorBlink {
+        0%, 48% { opacity: 0.9; }
+        52%, 100% { opacity: 0; }
+      }
+      .cursor { animation: cursorBlink 1.15s steps(1, end) infinite; }
+    </style>
+  </defs>
+
+  <g clip-path="url(#hero-clip)">
+    <!-- Surface + ambient glows + dot matrix -->
+    <rect x="0" y="0" width="840" height="228" fill="#0f131a" />
+    <rect x="0" y="0" width="840" height="228" fill="url(#glow-emerald)" />
+    <rect x="0" y="0" width="840" height="228" fill="url(#glow-sky)" />
+    <rect x="0" y="0" width="840" height="228" fill="url(#hero-dots)" />
+
+    <!-- Layered harmonic contour waves (seamless horizontal drift) -->
+    <g mask="url(#wave-mask)">
+      <g>
+        <path d="M0.0,140.0 L20.0,144.7 L40.0,147.7 L60.0,149.3 L80.0,149.9 L100.0,150.0 L120.0,149.4 L140.0,148.0 L160.0,145.3 L180.0,140.9 L200.0,134.8 L220.0,127.5 L240.0,119.8 L260.0,112.9 L280.0,108.0 L300.0,106.1 L320.0,107.4 L340.0,111.9 L360.0,118.6 L380.0,126.2 L400.0,133.7 L420.0,140.0 L440.0,144.7 L460.0,147.7 L480.0,149.3 L500.0,149.9 L520.0,150.0 L540.0,149.4 L560.0,148.0 L580.0,145.3 L600.0,140.9 L620.0,134.8 L640.0,127.5 L660.0,119.8 L680.0,112.9 L700.0,108.0 L720.0,106.1 L740.0,107.4 L760.0,111.9 L780.0,118.6 L800.0,126.2 L820.0,133.7 L840.0,140.0 L860.0,144.7 L880.0,147.7 L900.0,149.3 L920.0,149.9 L940.0,150.0 L960.0,149.4 L980.0,148.0 L1000.0,145.3 L1020.0,140.9 L1040.0,134.8 L1060.0,127.5 L1080.0,119.8 L1100.0,112.9 L1120.0,108.0 L1140.0,106.1 L1160.0,107.4 L1180.0,111.9 L1200.0,118.6 L1220.0,126.2 L1240.0,133.7 L1260.0,140.0 L1280.0,144.7 L1300.0,147.7 L1320.0,149.3 L1340.0,149.9 L1360.0,150.0 L1380.0,149.4 L1400.0,148.0 L1420.0,145.3 L1440.0,140.9 L1460.0,134.8 L1480.0,127.5 L1500.0,119.8 L1520.0,112.9 L1540.0,108.0 L1560.0,106.1 L1580.0,107.4 L1600.0,111.9 L1620.0,118.6 L1640.0,126.2 L1660.0,133.7 L1680.0,140.0" stroke="#34d399" stroke-width="1.35" fill="none" opacity="0.22" />
+        <animateTransform attributeName="transform" type="translate" from="0 0" to="-420 0" dur="18s" repeatCount="indefinite" />
+      </g>
+      <g>
+        <path d="M0.0,167.2 L20.0,165.8 L40.0,163.2 L60.0,159.4 L80.0,154.3 L100.0,148.4 L120.0,142.6 L140.0,137.7 L160.0,134.6 L180.0,134.0 L200.0,136.0 L220.0,140.1 L240.0,145.7 L260.0,151.6 L280.0,157.2 L300.0,161.6 L320.0,164.7 L340.0,166.6 L360.0,167.6 L380.0,167.9 L400.0,167.8 L420.0,167.2 L440.0,165.8 L460.0,163.2 L480.0,159.4 L500.0,154.3 L520.0,148.4 L540.0,142.6 L560.0,137.7 L580.0,134.6 L600.0,134.0 L620.0,136.0 L640.0,140.1 L660.0,145.7 L680.0,151.6 L700.0,157.2 L720.0,161.6 L740.0,164.7 L760.0,166.6 L780.0,167.6 L800.0,167.9 L820.0,167.8 L840.0,167.2 L860.0,165.8 L880.0,163.2 L900.0,159.4 L920.0,154.3 L940.0,148.4 L960.0,142.6 L980.0,137.7 L1000.0,134.6 L1020.0,134.0 L1040.0,136.0 L1060.0,140.1 L1080.0,145.7 L1100.0,151.6 L1120.0,157.2 L1140.0,161.6 L1160.0,164.7 L1180.0,166.6 L1200.0,167.6 L1220.0,167.9 L1240.0,167.8 L1260.0,167.2 L1280.0,165.8 L1300.0,163.2 L1320.0,159.4 L1340.0,154.3 L1360.0,148.4 L1380.0,142.6 L1400.0,137.7 L1420.0,134.6 L1440.0,134.0 L1460.0,136.0 L1480.0,140.1 L1500.0,145.7 L1520.0,151.6 L1540.0,157.2 L1560.0,161.6 L1580.0,164.7 L1600.0,166.6 L1620.0,167.6 L1640.0,167.9 L1660.0,167.8 L1680.0,167.2" stroke="#38bdf8" stroke-width="1.15" fill="none" opacity="0.16" />
+        <animateTransform attributeName="transform" type="translate" from="-140 0" to="-560 0" dur="25s" repeatCount="indefinite" />
+      </g>
+      <g>
+        <path d="M0.0,165.0 L20.0,161.5 L40.0,159.6 L60.0,159.9 L80.0,162.2 L100.0,166.1 L120.0,170.8 L140.0,175.7 L160.0,180.0 L180.0,183.3 L200.0,185.5 L220.0,186.8 L240.0,187.3 L260.0,187.5 L280.0,187.2 L300.0,186.5 L320.0,185.1 L340.0,182.6 L360.0,179.1 L380.0,174.6 L400.0,169.7 L420.0,165.0 L440.0,161.5 L460.0,159.6 L480.0,159.9 L500.0,162.2 L520.0,166.1 L540.0,170.8 L560.0,175.7 L580.0,180.0 L600.0,183.3 L620.0,185.5 L640.0,186.8 L660.0,187.3 L680.0,187.5 L700.0,187.2 L720.0,186.5 L740.0,185.1 L760.0,182.6 L780.0,179.1 L800.0,174.6 L820.0,169.7 L840.0,165.0 L860.0,161.5 L880.0,159.6 L900.0,159.9 L920.0,162.2 L940.0,166.1 L960.0,170.8 L980.0,175.7 L1000.0,180.0 L1020.0,183.3 L1040.0,185.5 L1060.0,186.8 L1080.0,187.3 L1100.0,187.5 L1120.0,187.2 L1140.0,186.5 L1160.0,185.1 L1180.0,182.6 L1200.0,179.1 L1220.0,174.6 L1240.0,169.7 L1260.0,165.0 L1280.0,161.5 L1300.0,159.6 L1320.0,159.9 L1340.0,162.2 L1360.0,166.1 L1380.0,170.8 L1400.0,175.7 L1420.0,180.0 L1440.0,183.3 L1460.0,185.5 L1480.0,186.8 L1500.0,187.3 L1520.0,187.5 L1540.0,187.2 L1560.0,186.5 L1580.0,185.1 L1600.0,182.6 L1620.0,179.1 L1640.0,174.6 L1660.0,169.7 L1680.0,165.0" stroke="#818cf8" stroke-width="1" fill="none" opacity="0.11" />
+        <animateTransform attributeName="transform" type="translate" from="-60 0" to="-480 0" dur="33s" repeatCount="indefinite" />
+      </g>
+    </g>
+
+    <!-- Subtle sweeping shimmer along top hairline -->
+    <rect x="-220" y="0.5" width="220" height="1.5" fill="url(#scan-grad)" opacity="0.85">
+      <animate attributeName="x" from="-220" to="1060" dur="9s" repeatCount="indefinite" />
+    </rect>
+
+    
+    <g stroke="#3b475e" stroke-width="1" fill="none" opacity="0.7">
+      <path d="M10,17 L10,10 L17,10" />
+      <path d="M823,10 L830,10 L830,17" />
+      <path d="M10,211 L10,218 L17,218" />
+      <path d="M823,218 L830,218 L830,211" />
+    </g>
+
+    <!-- Primary Title & Tagline (balanced vertically against right panel) -->
+    <text x="36" y="82" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', Helvetica, Arial, sans-serif" font-size="44" font-weight="700" letter-spacing="-1.3" fill="#f0f6fc">hj5230</text>
+    <text x="186" y="80" font-family="ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13.5" fill="#65707d">/ engineer</text>
+
+    <text x="36" y="116" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14.5" font-weight="400" fill="#8b949e">Building local AI agent workbenches, web tooling &amp; fast systems.</text>
+    <text x="36" y="138" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#65707d">Focused on craft, crisp interfaces, and reliable developer infrastructure.</text>
+
+    <!-- Stack Tags -->
+    
+        <g transform="translate(36, 162)">
+          <rect width="93" height="24" rx="6" fill="#151b26" stroke="#263143" stroke-width="1" />
+          <text x="46.5" y="15.5" text-anchor="middle" font-family="ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="11" fill="#c9d1d9">TypeScript</text>
+        </g>
+        <g transform="translate(137, 162)">
+          <rect width="36" height="24" rx="6" fill="#151b26" stroke="#263143" stroke-width="1" />
+          <text x="18" y="15.5" text-anchor="middle" font-family="ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="11" fill="#c9d1d9">Go</text>
+        </g>
+        <g transform="translate(181, 162)">
+          <rect width="107" height="24" rx="6" fill="#151b26" stroke="#263143" stroke-width="1" />
+          <text x="53.5" y="15.5" text-anchor="middle" font-family="ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="11" fill="#c9d1d9">Rust / Tauri</text>
+        </g>
+        <g transform="translate(296, 162)">
+          <rect width="65" height="24" rx="6" fill="#151b26" stroke="#263143" stroke-width="1" />
+          <text x="32.5" y="15.5" text-anchor="middle" font-family="ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="11" fill="#c9d1d9">Python</text>
+        </g>
+        <g transform="translate(369, 162)">
+          <rect width="43" height="24" rx="6" fill="#151b26" stroke="#263143" stroke-width="1" />
+          <text x="21.5" y="15.5" text-anchor="middle" font-family="ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="11" fill="#c9d1d9">Bun</text>
+        </g>
+
+    <!-- Right Telemetry Panel -->
+    <g transform="translate(552, 25)">
+      <rect width="252" height="178" rx="10" fill="#141a24" fill-opacity="0.9" stroke="#222a38" stroke-width="1" />
+
+      <!-- Panel top bar -->
+      <circle cx="16" cy="18" r="2.8" fill="#3b475e" opacity="0.7" />
+      <circle cx="27" cy="18" r="2.8" fill="#3b475e" opacity="0.45" />
+      <circle cx="38" cy="18" r="2.8" fill="#3b475e" opacity="0.25" />
+      <text x="238" y="21.5" text-anchor="end" font-family="ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="10" letter-spacing="0.4" fill="#65707d">telemetry.sh</text>
+      <line x1="0" y1="34" x2="252" y2="34" stroke="#1b2230" stroke-width="1" />
+
+      <!-- Telemetry rows -->
+      <text x="16" y="59" font-family="ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="11" fill="#65707d">focus</text>
+      <text x="236" y="59" text-anchor="end" font-family="ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="11.5" font-weight="500" fill="#f0f6fc">kestrel</text>
+
+      <line x1="16" y1="72" x2="236" y2="72" stroke="#1b2230" stroke-width="1" stroke-dasharray="2 3" />
+
+      <text x="16" y="94" font-family="ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="11" fill="#65707d">commits</text>
+      <text x="236" y="94" text-anchor="end" font-family="ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="11.5" font-weight="500" fill="#34d399">713 / yr</text>
+
+      <line x1="16" y1="107" x2="236" y2="107" stroke="#1b2230" stroke-width="1" stroke-dasharray="2 3" />
+
+      <text x="16" y="129" font-family="ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="11" fill="#65707d">activity</text>
+      <text x="236" y="129" text-anchor="end" font-family="ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="11.5" font-weight="500" fill="#f0f6fc">79d · 9d streak</text>
+
+      <line x1="0" y1="145" x2="252" y2="145" stroke="#1b2230" stroke-width="1" />
+
+      <!-- Prompt footer with blinking cursor -->
+      <text x="16" y="165.5" font-family="ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="11" fill="#34d399">$</text>
+      <text x="27" y="165.5" font-family="ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="11" fill="#8b949e">status --ready</text>
+      <rect x="126" y="156" width="6.5" height="12" rx="1.2" fill="#34d399" class="cursor" />
+    </g>
+  </g>
+
+  <!-- Crisp outer border -->
+  <rect x="0.5" y="0.5" width="839" height="227" rx="14" stroke="#222a38" stroke-width="1" fill="none" />
+</svg>
