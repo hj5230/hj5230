@@ -332,33 +332,84 @@ function cornerTicks(w, h, color) {
 }
 
 /**
- * Solves a smooth contribution-eating snake path across the 53x7 grid using BFS.
- * Snake enters cleanly from the left edge, eats every active commit cell
- * sweeping roughly left-to-right, and exits cleanly off the right edge.
+ * Solves a Platane/snk-style contribution-eating snake path across the 53x7 grid:
+ *   1. Eats active cells strictly in ascending level order (Level 1 -> 2 -> 3 -> 4,
+ *      from fewest to most commits).
+ *   2. Treats uneaten higher-level cells as obstacles (routing around darker cells;
+ *      if a cell is completely walled in, crosses the minimum number of darker cells
+ *      without eating them prematurely).
+ *   3. Tracks the full moving snake body with escape lookahead and per-level 2-opt
+ *      tour ordering so movement stays smooth, compact, and collision-free.
  */
 function solveContributionSnake(weeks) {
   const cols = weeks.length;
   const rows = 7;
   const snakeLen = 5;
 
-  const remaining = new Set();
+  if (cols === 0) {
+    const emptyBody = Array.from({ length: snakeLen }, (_, i) => ({ x: -1 - i, y: 3 }));
+    return { chain: [emptyBody], eatenAt: new Map(), snakeLen, activeSteps: 1 };
+  }
+
+  // Build 53x7 level grid (missing trailing days in the partial final week default to 0)
+  const grid = Array.from({ length: cols }, (_, c) =>
+    Array.from({ length: rows }, (_, r) => {
+      const day = weeks[c]?.contributionDays?.[r];
+      return day ? (LEVEL_INDEX[day.contributionLevel] ?? 0) : 0;
+    })
+  );
+
+  const isInBounds = (x, y) => x >= 0 && x < cols && y >= 0 && y < rows;
+
+  // Remaining active cells grouped strictly by quartile level 1..4
+  const byLevel = new Map([
+    [1, new Set()],
+    [2, new Set()],
+    [3, new Set()],
+    [4, new Set()],
+  ]);
+
   for (let c = 0; c < cols; c++) {
     const days = weeks[c].contributionDays;
     for (let r = 0; r < days.length; r++) {
-      if ((LEVEL_INDEX[days[r].contributionLevel] ?? 0) > 0) {
-        remaining.add(`${c},${r}`);
+      const lvl = grid[c][r];
+      if (lvl > 0) {
+        byLevel.get(lvl).add(`${c},${r}`);
       }
     }
   }
 
-  // Initial snake poised just outside the left edge, entering at (0, startRow)
+  // Align entry row with the earliest cell of the lowest available level
   let startRow = 3;
-  for (let c = 0; c < cols; c++) {
-    const days = weeks[c].contributionDays;
-    const found = days.findIndex((d) => (LEVEL_INDEX[d.contributionLevel] ?? 0) > 0);
-    if (found !== -1) {
-      startRow = found;
-      break;
+  outerStart: for (const targetLvl of [1, 2, 3, 4]) {
+    for (let c = 0; c < cols; c++) {
+      for (let r = 0; r < rows; r++) {
+        if (grid[c][r] === targetLvl) {
+          startRow = r;
+          break outerStart;
+        }
+      }
+    }
+  }
+
+  let currentTargetLevel = 1;
+
+  const cellObstaclePenalty = (x, y) => {
+    const lvl = grid[x][y];
+    if (lvl <= currentTargetLevel) return 0;
+    if (byLevel.get(lvl)?.has(`${x},${y}`)) {
+      return 250 + (lvl - currentTargetLevel) * 120;
+    }
+    return 0;
+  };
+
+  // Avoid entering directly onto a > Level 1 cell at column 0 when an open row exists
+  if (cellObstaclePenalty(0, startRow) > 0) {
+    for (let r = 0; r < rows; r++) {
+      if (cellObstaclePenalty(0, r) === 0) {
+        startRow = r;
+        break;
+      }
     }
   }
 
@@ -371,87 +422,346 @@ function solveContributionSnake(weeks) {
     const stepIdx = chain.length;
     chain.push(body.map((p) => ({ ...p })));
     const key = `${nx},${ny}`;
-    if (remaining.has(key)) {
-      remaining.delete(key);
-      eatenAt.set(key, stepIdx);
+    // Only eat cells up to currentTargetLevel so darker cells are never eaten early
+    for (let lvl = 1; lvl <= currentTargetLevel; lvl++) {
+      const bucket = byLevel.get(lvl);
+      if (bucket.has(key)) {
+        bucket.delete(key);
+        eatenAt.set(key, stepIdx);
+      }
     }
   };
 
-  // Glide into grid at (0, startRow)
-  stepTo(0, startRow);
+  // 0:(+1,0), 1:(-1,0), 2:(0,+1), 3:(0,-1); explore right, down, up, left
+  const DX = [1, -1, 0, 0];
+  const DY = [0, 0, 1, -1];
+  const REV_DIR = [1, 0, 3, 2];
+  const EXPLORE_DIRS = [0, 2, 3, 1];
 
-  const dirs = [
-    [1, 0],
-    [0, 1],
-    [0, -1],
-    [-1, 0],
-  ];
+  const numCells = cols * rows;
+  const stateSpace = numCells * 256;
+  const bestCost = new Int32Array(stateSpace);
+  const parentState = new Int32Array(stateSpace);
+  const heapStates = new Int32Array(stateSpace + 16);
+  const heapPriorities = new Int32Array(stateSpace + 16);
+  let heapSize = 0;
 
-  const findPathToNearest = (avoidBody) => {
-    const head = body[0];
-    const blocked = new Set();
-    if (avoidBody) {
-      // Exclude tail tip since it vacates on next step
-      for (let i = 1; i < body.length - 1; i++) {
-        blocked.add(`${body[i].x},${body[i].y}`);
+  const heapPush = (st, prio) => {
+    let i = ++heapSize;
+    while (i > 1) {
+      const p = i >> 1;
+      if (heapPriorities[p] <= prio) break;
+      heapStates[i] = heapStates[p];
+      heapPriorities[i] = heapPriorities[p];
+      i = p;
+    }
+    heapStates[i] = st;
+    heapPriorities[i] = prio;
+  };
+
+  const heapPopState = () => {
+    const top = heapStates[1];
+    const lastSt = heapStates[heapSize];
+    const lastPr = heapPriorities[heapSize];
+    heapSize--;
+    if (heapSize > 0) {
+      let i = 1;
+      while ((i << 1) <= heapSize) {
+        let c = i << 1;
+        if (c + 1 <= heapSize && heapPriorities[c + 1] < heapPriorities[c]) c++;
+        if (lastPr <= heapPriorities[c]) break;
+        heapStates[i] = heapStates[c];
+        heapPriorities[i] = heapPriorities[c];
+        i = c;
+      }
+      heapStates[i] = lastSt;
+      heapPriorities[i] = lastPr;
+    }
+    return top;
+  };
+
+  const encodeCurrentBody = (b) => {
+    let mask = 0;
+    for (let i = snakeLen - 1; i >= 1; i--) {
+      const dx = b[i].x - b[i - 1].x;
+      const dy = b[i].y - b[i - 1].y;
+      let d = 1;
+      if (dx === 1) d = 0;
+      else if (dx === -1) d = 1;
+      else if (dy === 1) d = 2;
+      else if (dy === -1) d = 3;
+      mask = (mask << 2) | d;
+    }
+    return (b[0].x * rows + b[0].y) * 256 + mask;
+  };
+
+  const collidesWithBody = (hx, hy, mask, nx, ny) => {
+    let sx = hx;
+    let sy = hy;
+    let m = mask;
+    for (let i = 1; i < snakeLen - 1; i++) {
+      const d = m & 3;
+      sx += DX[d];
+      sy += DY[d];
+      if (sx === nx && sy === ny) return true;
+      m >>= 2;
+    }
+    return false;
+  };
+
+  const minEscapePenalty = (hx, hy, mask, depth) => {
+    if (depth <= 0) return 0;
+    let best = 1e9;
+    for (const dir of EXPLORE_DIRS) {
+      const nx = hx + DX[dir];
+      const ny = hy + DY[dir];
+      if (!isInBounds(nx, ny)) continue;
+      if (collidesWithBody(hx, hy, mask, nx, ny)) continue;
+      const stepPen = cellObstaclePenalty(nx, ny);
+      if (stepPen >= best) continue;
+      const nMask = ((mask << 2) | REV_DIR[dir]) & 0xff;
+      const sub = stepPen + minEscapePenalty(nx, ny, nMask, depth - 1);
+      if (sub < best) {
+        best = sub;
+        if (best === 0) return 0;
       }
     }
+    return best;
+  };
 
-    const queue = [{ x: head.x, y: head.y, dist: 0 }];
-    const parent = new Map();
-    const startKey = `${head.x},${head.y}`;
-    parent.set(startKey, null);
+  const findSnakePath = (targetCellIds, checkEscape = true, avoidBody = true) => {
+    bestCost.fill(1e9);
+    parentState.fill(-1);
+    heapSize = 0;
 
-    let bestTarget = null;
-    let bestDist = Infinity;
+    const startState = encodeCurrentBody(body);
+    bestCost[startState] = 0;
+    heapPush(startState, 0);
 
-    while (queue.length > 0) {
-      const cur = queue.shift();
-      if (cur.dist > bestDist) break;
+    let bestGoalState = -1;
+    let bestGoalTotal = 1e9;
 
-      const curKey = `${cur.x},${cur.y}`;
-      if (cur.dist > 0 && remaining.has(curKey)) {
-        if (
-          !bestTarget ||
-          cur.dist < bestDist ||
-          (cur.dist === bestDist && cur.x < bestTarget.x)
-        ) {
-          bestTarget = cur;
-          bestDist = cur.dist;
+    while (heapSize > 0) {
+      const topCost = heapPriorities[1];
+      const st = heapPopState();
+      if (topCost > bestCost[st]) continue;
+      if (topCost >= bestGoalTotal) break;
+
+      const cellId = st >> 8;
+      const mask = st & 0xff;
+      const hx = (cellId / rows) | 0;
+      const hy = cellId % rows;
+
+      if (st !== startState && targetCellIds.has(cellId)) {
+        const escPen = checkEscape ? minEscapePenalty(hx, hy, mask, snakeLen - 1) : 0;
+        if (escPen < 1e9) {
+          const total = topCost + escPen;
+          if (total < bestGoalTotal) {
+            bestGoalTotal = total;
+            bestGoalState = st;
+            if (escPen === 0) break;
+          }
         }
-        continue;
       }
 
-      for (const [dx, dy] of dirs) {
-        const nx = cur.x + dx;
-        const ny = cur.y + dy;
-        if (nx < 0 || nx >= cols || ny < 0 || ny >= rows) continue;
-        const nk = `${nx},${ny}`;
-        if (parent.has(nk) || blocked.has(nk)) continue;
-        parent.set(nk, curKey);
-        queue.push({ x: nx, y: ny, dist: cur.dist + 1 });
+      for (const dir of EXPLORE_DIRS) {
+        const nx = hx + DX[dir];
+        const ny = hy + DY[dir];
+        if (!isInBounds(nx, ny)) continue;
+        if (avoidBody && collidesWithBody(hx, hy, mask, nx, ny)) continue;
+
+        const nMask = ((mask << 2) | REV_DIR[dir]) & 0xff;
+        const nCellId = nx * rows + ny;
+        const nState = (nCellId << 8) | nMask;
+        const nCost = topCost + 1 + cellObstaclePenalty(nx, ny);
+
+        if (nCost < bestCost[nState] && nCost < bestGoalTotal) {
+          bestCost[nState] = nCost;
+          parentState[nState] = st;
+          heapPush(nState, nCost);
+        }
       }
     }
 
-    if (!bestTarget) return null;
+    if (bestGoalState === -1) return null;
 
     const pathPts = [];
-    let k = `${bestTarget.x},${bestTarget.y}`;
-    while (k && k !== startKey) {
-      const [px, py] = k.split(",").map(Number);
-      pathPts.push({ x: px, y: py });
-      k = parent.get(k);
+    let cur = bestGoalState;
+    while (cur !== -1 && cur !== startState) {
+      const cid = cur >> 8;
+      pathPts.push({ x: (cid / rows) | 0, y: cid % rows });
+      cur = parentState[cur];
     }
     pathPts.reverse();
     return pathPts;
   };
 
-  let guard = 0;
-  while (remaining.size > 0 && guard < 2000) {
-    guard++;
-    const p = findPathToNearest(true) || findPathToNearest(false);
-    if (!p || p.length === 0) break;
-    for (const pt of p) {
+  const gridDistancesFrom = (sx, sy) => {
+    const dist = new Int32Array(numCells).fill(1e9);
+    const startCid = sx * rows + sy;
+    dist[startCid] = 0;
+    const q = [startCid];
+    let qi = 0;
+    while (qi < q.length) {
+      const cid = q[qi++];
+      const cx = (cid / rows) | 0;
+      const cy = cid % rows;
+      const baseD = dist[cid];
+      for (const dir of EXPLORE_DIRS) {
+        const nx = cx + DX[dir];
+        const ny = cy + DY[dir];
+        if (!isInBounds(nx, ny)) continue;
+        const nCid = nx * rows + ny;
+        const nd = baseD + 1 + cellObstaclePenalty(nx, ny);
+        if (nd < dist[nCid]) {
+          dist[nCid] = nd;
+          q.push(nCid);
+        }
+      }
+    }
+    return dist;
+  };
+
+  const planLevelOrder = (lvl, headPos, endAnchorX) => {
+    const keys = [...byLevel.get(lvl)];
+    if (keys.length <= 1) return keys;
+
+    const cids = keys.map((k) => {
+      const [x, y] = k.split(",").map(Number);
+      return x * rows + y;
+    });
+
+    const startDist = gridDistancesFrom(headPos.x, headPos.y);
+    const pairDist = new Map();
+    for (const cid of cids) {
+      pairDist.set(cid, gridDistancesFrom((cid / rows) | 0, cid % rows));
+    }
+
+    const dStart = (cid) => startDist[cid];
+    const dBetween = (a, b) => pairDist.get(a)[b];
+    const dEnd = (cid) => {
+      if (endAnchorX == null) return 0;
+      const x = (cid / rows) | 0;
+      return Math.abs(endAnchorX - x) * 0.6;
+    };
+
+    const unvisited = new Set(cids);
+    const order = [];
+    let cur = -1;
+    while (unvisited.size > 0) {
+      let best = -1;
+      let bestScore = Infinity;
+      for (const cand of unvisited) {
+        const score = cur === -1 ? dStart(cand) : dBetween(cur, cand);
+        if (score < bestScore) {
+          bestScore = score;
+          best = cand;
+        }
+      }
+      order.push(best);
+      unvisited.delete(best);
+      cur = best;
+    }
+
+    // 2-opt refinement so within-level traversal avoids long backtracks
+    const n = order.length;
+    let improved = true;
+    let passes = 0;
+    while (improved && passes < 40) {
+      improved = false;
+      passes++;
+      for (let i = 0; i < n - 1; i++) {
+        for (let k = i + 1; k < n; k++) {
+          const before =
+            (i === 0 ? dStart(order[0]) : dBetween(order[i - 1], order[i])) +
+            (k === n - 1 ? dEnd(order[n - 1]) : dBetween(order[k], order[k + 1]));
+          const after =
+            (i === 0 ? dStart(order[k]) : dBetween(order[i - 1], order[k])) +
+            (k === n - 1 ? dEnd(order[i]) : dBetween(order[i], order[k + 1]));
+          if (after < before) {
+            let l = i;
+            let r = k;
+            while (l < r) {
+              const tmp = order[l];
+              order[l] = order[r];
+              order[r] = tmp;
+              l++;
+              r--;
+            }
+            improved = true;
+          }
+        }
+      }
+    }
+
+    return order.map((cid) => `${(cid / rows) | 0},${cid % rows}`);
+  };
+
+  // Glide into grid at (0, startRow)
+  stepTo(0, startRow);
+
+  let highestActiveLvl = 4;
+  for (let l = 4; l >= 1; l--) {
+    if (byLevel.get(l).size > 0) {
+      highestActiveLvl = l;
+      break;
+    }
+  }
+
+  // Sweep strictly in ascending commit level order: 1 -> 2 -> 3 -> 4
+  for (let lvl = 1; lvl <= 4; lvl++) {
+    currentTargetLevel = lvl;
+    const bucket = byLevel.get(lvl);
+    if (bucket.size === 0) continue;
+
+    const endAnchorX = lvl === highestActiveLvl ? cols - 1 : null;
+    const plannedOrder = planLevelOrder(lvl, body[0], endAnchorX);
+
+    for (const targetKey of plannedOrder) {
+      if (!bucket.has(targetKey)) continue;
+      const [tx, ty] = targetKey.split(",").map(Number);
+      const singleSet = new Set([tx * rows + ty]);
+      const p =
+        findSnakePath(singleSet, true, true) ||
+        findSnakePath(singleSet, false, true) ||
+        findSnakePath(singleSet, false, false);
+      if (!p) continue;
+      for (const pt of p) {
+        stepTo(pt.x, pt.y);
+      }
+    }
+
+    let guard = 0;
+    while (bucket.size > 0 && guard < 500) {
+      guard++;
+      const bucketIds = new Set(
+        [...bucket].map((k) => {
+          const [x, y] = k.split(",").map(Number);
+          return x * rows + y;
+        })
+      );
+      const p =
+        findSnakePath(bucketIds, true, true) ||
+        findSnakePath(bucketIds, false, true) ||
+        findSnakePath(bucketIds, false, false);
+      if (!p || p.length === 0) break;
+      for (const pt of p) {
+        stepTo(pt.x, pt.y);
+      }
+    }
+  }
+
+  // Route cleanly to the right edge before gliding out
+  if (body[0].x < cols - 1) {
+    const rightEdgeIds = new Set();
+    for (let r = 0; r < rows; r++) {
+      rightEdgeIds.add((cols - 1) * rows + r);
+    }
+    const exitPath =
+      findSnakePath(rightEdgeIds, false, true) ||
+      findSnakePath(rightEdgeIds, false, false) ||
+      [];
+    for (const pt of exitPath) {
       stepTo(pt.x, pt.y);
     }
   }
@@ -660,7 +970,10 @@ function renderActivitySvg(mode, data, languages) {
   // Solve contribution snake animation over the real 53x7 grid
   const { chain, eatenAt, snakeLen } = solveContributionSnake(weeks);
   const totalFrames = chain.length;
-  // ~95ms per step for a snappy, smooth snake (~20-26s full loop)
+  const frameDenom = Math.max(1, totalFrames - 1);
+  const resetPctVal = Math.min(99.6, Math.max(96.5, ((totalFrames - 4) / frameDenom) * 100));
+  const pReset = resetPctVal.toFixed(2);
+  // ~85-95ms per step for a snappy, smooth snake (~20-30s full loop)
   const durationMs = Math.max(12000, Math.min(30000, totalFrames * 95));
 
   const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -697,10 +1010,12 @@ function renderActivitySvg(mode, data, languages) {
         );
       } else {
         const cls = `c-${colIdx}-${rowIdx}`;
-        const pBefore = Math.max(0, ((eatenStep - 0.5) / totalFrames) * 100).toFixed(2);
-        const pEaten = Math.min(96, ((eatenStep + 0.5) / totalFrames) * 100).toFixed(2);
+        const pEatenVal = Math.min(resetPctVal - 0.1, ((eatenStep + 0.35) / frameDenom) * 100);
+        const pBeforeVal = Math.max(0, Math.min(pEatenVal - 0.05, ((eatenStep - 0.35) / frameDenom) * 100));
+        const pBefore = pBeforeVal.toFixed(2);
+        const pEaten = pEatenVal.toFixed(2);
         cellStyles.push(
-          `@keyframes ${cls}{0%,${pBefore}%{fill:${t.levels[lvl]}}${pEaten}%,96.5%{fill:${t.levels[0]}}100%{fill:${t.levels[lvl]}}}` +
+          `@keyframes ${cls}{0%,${pBefore}%{fill:${t.levels[lvl]}}${pEaten}%,${pReset}%{fill:${t.levels[0]}}100%{fill:${t.levels[lvl]}}}` +
             `.${cls}{fill:${t.levels[lvl]};animation:${cls} ${durationMs}ms linear infinite}`
         );
         cells.push(
